@@ -80,7 +80,7 @@ describe("fixtures", () => {
 				.trim()
 				.replace(/\r\n/g, "\n");
 
-			expect(rendered).toMatchFileSnapshot(
+			await expect(rendered).toMatchFileSnapshot(
 				path.replace("input", "output").replace(".md", ".html"),
 			);
 		});
