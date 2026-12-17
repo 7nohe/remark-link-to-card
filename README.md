@@ -71,6 +71,7 @@ to the following HTML:
 | `timeout` | `number` | `5000` | Timeout for the request in milliseconds. |
 | `classPrefix` | `string` | `'markdown-link-card'` | Prefix for the generated class names. |
 | `fetcher` | `LinkCardFetcher` | requests the URL, accepting only `text/html` | Retrieves the HTML a link's Open Graph tags are read from. |
+| `checkImage` | `boolean \| LinkCardImageChecker` | `false` | Leaves the thumbnail out when the image could not be displayed. |
 
 #### `fetcher`
 
@@ -101,6 +102,40 @@ unified().use(RemarkLinkToCard, { fetcher })
 
 Throw to signal that the metadata could not be retrieved; the error is logged
 and the card falls back to the link text.
+
+#### `checkImage`
+
+Some sites serve their `og:image` with `Cross-Origin-Resource-Policy:
+same-origin`, which makes browsers refuse to show it anywhere else, and the card
+ends up with a broken thumbnail. Set `checkImage` to leave the thumbnail out of
+those cards:
+
+```ts
+unified().use(RemarkLinkToCard, { checkImage: true })
+```
+
+Each `og:image` is requested once, and dropped if
+
+- the request fails or times out,
+- the response is text rather than an image, or
+- its `Cross-Origin-Resource-Policy` is `same-origin` or `same-site`.
+
+The title and description are kept either way. It is off by default because it
+costs a request per card, to a URL chosen by the linked page. It is meant for
+builds and servers: in a browser those responses cannot be read, so supply a
+function there instead.
+
+```ts
+import RemarkLinkToCard, { type LinkCardImageChecker } from 'remark-link-to-card'
+
+const checkImage: LinkCardImageChecker = async (imageUrl, { pageUrl }) =>
+  new URL(imageUrl, pageUrl).hostname !== 'images.example.com'
+
+unified().use(RemarkLinkToCard, { checkImage })
+```
+
+Resolve to `false` to leave the thumbnail out. Throwing does the same and logs
+the error.
 
 ### Styling
 
