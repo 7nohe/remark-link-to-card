@@ -1,5 +1,5 @@
 import { consola } from "consola";
-import he from "he";
+import { encode } from "he";
 import type { PhrasingContent, Root, Text } from "mdast";
 import { ofetch } from "ofetch";
 import { parseURL } from "ufo";
@@ -100,7 +100,7 @@ const RemarkLinkToCard: Plugin<RemarkLinkToCardOptions[], Root> = (
 
 	// The prefix reaches the raw HTML below, so it is escaped once here. On
 	// `hProperties` it is left alone — hast escapes that at serialization.
-	const encodedClassPrefix = he.encode(classPrefix);
+	const encodedClassPrefix = encode(classPrefix);
 
 	return async (tree) => {
 		const promises: (() => Promise<void>)[] = [];
@@ -196,9 +196,9 @@ const RemarkLinkToCard: Plugin<RemarkLinkToCardOptions[], Root> = (
 				// it is escaped here rather than at the point it is read. The title,
 				// the description and the image URL all come from the linked page,
 				// which is somebody else's.
-				const encodedTitle = he.encode(title);
-				const encodedDescription = he.encode(description);
-				const encodedHost = he.encode(host ?? "");
+				const encodedTitle = encode(title);
+				const encodedDescription = encode(description);
+				const encodedHost = encode(host ?? "");
 
 				node.data = {
 					hName: "a",
@@ -215,7 +215,7 @@ const RemarkLinkToCard: Plugin<RemarkLinkToCardOptions[], Root> = (
 				const thumbnail = ogImageUrl
 					? `
   <div class="${encodedClassPrefix}-thumbnail">
-    <img src="${he.encode(ogImageUrl)}" alt="${encodedTitle}" class="${encodedClassPrefix}-thumbnail-image">
+    <img src="${encode(ogImageUrl)}" alt="${encodedTitle}" class="${encodedClassPrefix}-thumbnail-image">
   </div>
 `
 					: "";
