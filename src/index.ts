@@ -5,7 +5,10 @@ import { ofetch } from "ofetch";
 import { parseURL } from "ufo";
 import type { Plugin } from "unified";
 import { visit } from "unist-util-visit";
+import { defaultImageChecker, type LinkCardImageChecker } from "./image";
 import { readOpenGraph } from "./open-graph";
+
+export type { LinkCardImageChecker } from "./image";
 
 const LOG_PREFIX = "[remark-link-to-card]";
 
@@ -57,6 +60,21 @@ type RemarkLinkToCardOptions = {
 	 * @default a fetcher that requests the URL and accepts only `text/html`
 	 */
 	fetcher?: LinkCardFetcher;
+	/**
+	 * Leaves the thumbnail out when the image could not be displayed, instead of
+	 * emitting a broken one.
+	 *
+	 * `true` requests each `og:image` and drops it if the request fails, if it is
+	 * not an image, or if its `Cross-Origin-Resource-Policy` keeps other sites
+	 * from embedding it. Supply a function to decide for yourself.
+	 *
+	 * Off by default because it costs a request per card, to a URL the linked
+	 * page chose, and because `true` does not work in a browser, where those
+	 * responses cannot be read.
+	 *
+	 * @default false
+	 */
+	checkImage?: boolean | LinkCardImageChecker;
 };
 
 const isValidURL = (text: string): boolean => {
@@ -75,7 +93,10 @@ const RemarkLinkToCard: Plugin<RemarkLinkToCardOptions[], Root> = (
 		classPrefix = "markdown-link-card",
 		timeout = 5000,
 		fetcher = defaultFetcher,
+		checkImage = false,
 	} = options;
+
+	const imageChecker = checkImage === true ? defaultImageChecker : checkImage;
 
 	// The prefix reaches the raw HTML below, so it is escaped once here. On
 	// `hProperties` it is left alone — hast escapes that at serialization.
@@ -154,6 +175,21 @@ const RemarkLinkToCard: Plugin<RemarkLinkToCardOptions[], Root> = (
 					const message =
 						error instanceof Error ? error.message : "An error occurred";
 					consola.error(LOG_PREFIX, message);
+				}
+
+				// Separate from the block above so that a bad image costs the card
+				// its thumbnail only, not the title and description.
+				if (ogImageUrl && imageChecker) {
+					try {
+						if (!(await imageChecker(ogImageUrl, { pageUrl: url, timeout }))) {
+							ogImageUrl = undefined;
+						}
+					} catch (error) {
+						ogImageUrl = undefined;
+						const message =
+							error instanceof Error ? error.message : "An error occurred";
+						consola.warn(LOG_PREFIX, "Thumbnail left out:", message);
+					}
 				}
 
 				// The card is emitted as raw HTML, so every value interpolated into
